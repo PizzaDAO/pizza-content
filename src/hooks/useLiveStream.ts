@@ -48,11 +48,14 @@ export function useLiveStream(options: UseLiveStreamOptions = {}) {
   const [preloadedUrls, setPreloadedUrls] = useState<Set<string>>(new Set())
 
   const intervalRef = useRef<NodeJS.Timeout | null>(null)
+  const isInitialLoadRef = useRef(true)
   const supabase = createClient()
 
   // Fetch content from Supabase
   const fetchContent = useCallback(async () => {
-    setIsLoading(true)
+    if (isInitialLoadRef.current) {
+      setIsLoading(true)
+    }
 
     let query = supabase
       .from('content')
@@ -79,6 +82,7 @@ export function useLiveStream(options: UseLiveStreamOptions = {}) {
     setContent(contentList)
     setCurrentIndex(0)
     setIsLoading(false)
+    isInitialLoadRef.current = false
   }, [supabase, settings.contentTypes, settings.shuffleEnabled])
 
   // Initial fetch
