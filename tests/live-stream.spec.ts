@@ -18,7 +18,7 @@ test.describe('Live Stream Player', () => {
       expect(response?.status()).toBe(200)
 
       // Wait for the page to load
-      await page.waitForLoadState('networkidle')
+      await page.waitForLoadState('load')
 
       // Check that loading state appears or content loads
       // Either we see loading state or content is displayed
@@ -49,7 +49,7 @@ test.describe('Live Stream Player', () => {
   test.describe('Content Display and Cycling', () => {
     test('content displays after loading', async ({ page }) => {
       await page.goto('/live')
-      await page.waitForLoadState('networkidle')
+      await page.waitForLoadState('load')
 
       // Wait for either content to load or "no content" message
       await page.waitForSelector(
@@ -65,7 +65,7 @@ test.describe('Live Stream Player', () => {
     test('content cycles automatically when playing', async ({ page }) => {
       // Use a shorter interval for testing
       await page.goto('/live?interval=5')
-      await page.waitForLoadState('networkidle')
+      await page.waitForLoadState('load')
 
       // Wait for initial content to load
       await page.waitForTimeout(2000)
@@ -83,13 +83,17 @@ test.describe('Live Stream Player', () => {
 
       // If we have content, wait for it to cycle
       if (initialProgress && !initialProgress.includes('0 /')) {
+        // Parse total count from progress string like "1 / 100"
+        const totalMatch = initialProgress.match(/\/\s*(\d+)/)
+        const totalCount = totalMatch ? parseInt(totalMatch[1]) : 0
+
         // Wait for the interval + buffer time
         await page.waitForTimeout(6000)
 
         const newProgress = await getProgress()
 
         // Progress should have changed (unless there's only 1 item)
-        if (initialProgress.includes('/ 1')) {
+        if (totalCount <= 1) {
           expect(newProgress).toBe(initialProgress)
         } else {
           // Either progress changed or we're still on the same item (timing)
@@ -102,7 +106,7 @@ test.describe('Live Stream Player', () => {
   test.describe('Controls Panel', () => {
     test('controls panel is visible and has main controls', async ({ page }) => {
       await page.goto('/live')
-      await page.waitForLoadState('networkidle')
+      await page.waitForLoadState('load')
 
       // Move mouse to trigger controls visibility
       await page.mouse.move(400, 400)
@@ -115,17 +119,17 @@ test.describe('Live Stream Player', () => {
       await expect(playPauseButton).toBeVisible({ timeout: 5000 })
 
       // Check for next button
-      const nextButton = page.locator('button[title*="Next"]')
+      const nextButton = page.locator('button[title="Next (Right Arrow)"]')
       await expect(nextButton).toBeVisible()
 
       // Check for previous button
-      const previousButton = page.locator('button[title*="Previous"]')
+      const previousButton = page.locator('button[title="Previous (Left Arrow)"]')
       await expect(previousButton).toBeVisible()
     })
 
     test('settings panel opens and closes', async ({ page }) => {
       await page.goto('/live')
-      await page.waitForLoadState('networkidle')
+      await page.waitForLoadState('load')
 
       // Move mouse to show controls
       await page.mouse.move(400, 400)
@@ -156,7 +160,7 @@ test.describe('Live Stream Player', () => {
   test.describe('Keyboard Shortcuts', () => {
     test('Space key toggles play/pause', async ({ page }) => {
       await page.goto('/live')
-      await page.waitForLoadState('networkidle')
+      await page.waitForLoadState('load')
       await page.waitForTimeout(1000)
 
       // Move mouse to show controls
@@ -197,7 +201,7 @@ test.describe('Live Stream Player', () => {
 
     test('F key triggers fullscreen (permission dependent)', async ({ page }) => {
       await page.goto('/live')
-      await page.waitForLoadState('networkidle')
+      await page.waitForLoadState('load')
 
       // Move mouse to show controls
       await page.mouse.move(400, 400)
@@ -218,7 +222,7 @@ test.describe('Live Stream Player', () => {
 
     test('Arrow keys navigate content', async ({ page }) => {
       await page.goto('/live')
-      await page.waitForLoadState('networkidle')
+      await page.waitForLoadState('load')
       await page.waitForTimeout(1000)
 
       // Move mouse to show controls
@@ -237,7 +241,9 @@ test.describe('Live Stream Player', () => {
       const initialProgress = await getProgress()
 
       // If we have more than 1 item
-      if (initialProgress && !initialProgress.includes('/ 1') && !initialProgress.includes('/ 0')) {
+      const arrowTotalMatch = initialProgress?.match(/\/\s*(\d+)/)
+      const arrowTotalCount = arrowTotalMatch ? parseInt(arrowTotalMatch[1]) : 0
+      if (initialProgress && arrowTotalCount > 1) {
         // Press right arrow
         await page.keyboard.press('ArrowRight')
         await page.waitForTimeout(300)
@@ -260,7 +266,7 @@ test.describe('Live Stream Player', () => {
     test('types parameter filters content', async ({ page }) => {
       // Navigate with only gif type
       await page.goto('/live?types=gif')
-      await page.waitForLoadState('networkidle')
+      await page.waitForLoadState('load')
       await page.waitForTimeout(1000)
 
       // Move mouse to show controls
@@ -285,7 +291,7 @@ test.describe('Live Stream Player', () => {
     test('interval parameter sets timing', async ({ page }) => {
       // Navigate with 15 second interval
       await page.goto('/live?interval=15')
-      await page.waitForLoadState('networkidle')
+      await page.waitForLoadState('load')
       await page.waitForTimeout(1000)
 
       // Move mouse to show controls
@@ -305,7 +311,7 @@ test.describe('Live Stream Player', () => {
     test('multiple URL parameters work together', async ({ page }) => {
       // Navigate with multiple params
       await page.goto('/live?types=gif&interval=5&shuffle=false')
-      await page.waitForLoadState('networkidle')
+      await page.waitForLoadState('load')
       await page.waitForTimeout(1000)
 
       // Move mouse to show controls
@@ -334,7 +340,7 @@ test.describe('Live Stream Player', () => {
   test.describe('Content Type Filters', () => {
     test('unchecking content type filters updates selection', async ({ page }) => {
       await page.goto('/live')
-      await page.waitForLoadState('networkidle')
+      await page.waitForLoadState('load')
       await page.waitForTimeout(1000)
 
       // Move mouse to show controls
@@ -368,7 +374,7 @@ test.describe('Live Stream Player', () => {
     test('cannot deselect all content types', async ({ page }) => {
       // Start with only one type
       await page.goto('/live?types=gif')
-      await page.waitForLoadState('networkidle')
+      await page.waitForLoadState('load')
       await page.waitForTimeout(1000)
 
       // Move mouse to show controls
@@ -396,7 +402,7 @@ test.describe('Live Stream Player', () => {
   test.describe('Interval Slider', () => {
     test('interval slider changes timing', async ({ page }) => {
       await page.goto('/live')
-      await page.waitForLoadState('networkidle')
+      await page.waitForLoadState('load')
       await page.waitForTimeout(1000)
 
       // Move mouse to show controls
@@ -432,7 +438,7 @@ test.describe('Live Stream Player', () => {
 
     test('interval slider respects min/max bounds', async ({ page }) => {
       await page.goto('/live')
-      await page.waitForLoadState('networkidle')
+      await page.waitForLoadState('load')
       await page.waitForTimeout(1000)
 
       // Move mouse to show controls
@@ -460,7 +466,7 @@ test.describe('Live Stream Player', () => {
   test.describe('Play/Pause Functionality', () => {
     test('clicking play/pause button toggles state', async ({ page }) => {
       await page.goto('/live')
-      await page.waitForLoadState('networkidle')
+      await page.waitForLoadState('load')
       await page.waitForTimeout(1000)
 
       // Move mouse to show controls
@@ -494,7 +500,7 @@ test.describe('Live Stream Player', () => {
 
     test('keyboard shortcuts hint shows when paused', async ({ page }) => {
       await page.goto('/live')
-      await page.waitForLoadState('networkidle')
+      await page.waitForLoadState('load')
       await page.waitForTimeout(1000)
 
       // Move mouse to show controls
